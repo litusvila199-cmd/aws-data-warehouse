@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Description: >
+  Amazon RDS PostgreSQL database and networking for the AWS Data Warehouse project.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Default: vpc-0b74c40a443e5a237
+
+  DBName:
+    Type: String
+    Default: warehouse
+
+  MasterUsername:
+    Type: String
+    Default: warehouse_admin
+
+  MasterUserPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 8
+
+Resources:
+  DBSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets for AWS Data Warehouse PostgreSQL
+      SubnetIds:
+        - subnet-058036cf401891040
+        - subnet-0310e93cc79d088e0
+        - subnet-05610fd9c3c8272b2
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for AWS Data Warehouse Lambda
+      VpcId: !Ref VpcId
+
+  DBSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow PostgreSQL access from Lambda only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !GetAtt LambdaSecurityGroup.GroupId
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Gateway
+      VpcId: !Ref VpcId
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      RouteTableIds:
+        - rtb-0ead4262b863cbdf9
+
+  PostgreSQLDatabase:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: aws-data-warehouse-db
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: 20
+      StorageType: gp2
+      StorageEncrypted: true
+      MultiAZ: false
+      PubliclyAccessible: false
+      Port: 5432
+      DBName: !Ref DBName
+      MasterUsername: !Ref MasterUsername
+      MasterUserPassword: !Ref MasterUserPassword
+      DBSubnetGroupName: !Ref DBSubnetGroup
+      VPCSecurityGroups:
+        - !GetAtt DBSecurityGroup.GroupId
+      BackupRetentionPeriod: 1
+      DeletionProtection: false
+
+Outputs:
+  DBInstanceIdentifier:
+    Description: RDS PostgreSQL instance identifier
+    Value: !Ref PostgreSQLDatabase
+
+  DBEndpoint:
+    Description: RDS PostgreSQL connection endpoint
+    Value: !GetAtt PostgreSQLDatabase.Endpoint.Address
+
+  DBPort:
+    Description: PostgreSQL port
+    Value: !GetAtt PostgreSQLDatabase.Endpoint.Port
+
+  LambdaSecurityGroupId:
+    Description: Security group assigned to the Lambda function
+    Value: !GetAtt LambdaSecurityGroup.GroupId
+    Export:
+      Name: aws-data-warehouse-lambda-security-group-id                   

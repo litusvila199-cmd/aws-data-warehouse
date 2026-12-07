@@ -18,7 +18,11 @@ Parameters:
 
   DeploymentPackageKey:
     Type: String
-    Default: aws-data-warehouse/deployment/lambda-package.zip  
+    Default: aws-data-warehouse/deployment/lambda-package.zip
+   
+  DBPassword:
+    Type: String
+    NoEcho: true
 
 Resources:
   DataProcessingFunction:
@@ -27,18 +31,29 @@ Resources:
       FunctionName: !Sub "${ProjectName}-processor"
       Runtime: !Ref LambdaRuntime
       Handler: src.lambda_function.handler.lambda_handler
-      Role: !ImportValue aws-data-warehouse-lambda-role-arn    
+      Role: !ImportValue aws-data-warehouse-lambda-role-arn
       Code:
         S3Bucket: !Ref DeploymentBucketName
         S3Key: !Ref DeploymentPackageKey
       MemorySize: 2048
       Timeout: 300
       Architectures:
-        - x86_64 
+        - x86_64
+      VpcConfig:
+        SecurityGroupIds:
+          - !ImportValue aws-data-warehouse-lambda-security-group-id
+        SubnetIds:
+          - subnet-058036cf401891040
+          - subnet-0310e93cc79d088e0
+          - subnet-05610fd9c3c8272b2
       Environment:
         Variables:
           DATA_LAKE_BUCKET: !Ref DeploymentBucketName
           RAW_PREFIX: aws-data-warehouse/raw/
           PROCESSED_PREFIX: aws-data-warehouse/processed/
-          REDSHIFT_DATABASE: warehouse
-          REDSHIFT_WORKGROUP: !Sub "${ProjectName}-workgroup"   
+          DB_HOST: aws-data-warehouse-db.cx0omq8i6p3s.eu-west-1.rds.amazonaws.com
+          DB_PORT: "5432"
+          DB_NAME: warehouse
+          DB_USER: warehouse_admin
+          DB_PASSWORD: !Ref DBPassword
+          
