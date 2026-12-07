@@ -25,12 +25,11 @@ Resources:
               Service:
                 - lambda.amazonaws.com
             Action:
-              - sts:AssumeRole 
-
+              - sts:AssumeRole
 
   LambdaS3Policy:
     Type: AWS::IAM::Policy
-    Properties: 
+    Properties:
       PolicyName: aws-data-warehouse-s3-access
       Roles:
         - !Ref LambdaExecutionRole
@@ -42,13 +41,13 @@ Resources:
               - s3:GetObject
             Resource:
               - !Sub "arn:aws:s3:::${DataLakeBucketName}/${ProjectPrefix}/raw/*"
+              - !Sub "arn:aws:s3:::${DataLakeBucketName}/${ProjectPrefix}/processed/*"
 
           - Effect: Allow
             Action:
               - s3:PutObject
             Resource:
-              - !Sub "arn:aws:s3:::${DataLakeBucketName}/${ProjectPrefix}/processed/*"  
-
+              - !Sub "arn:aws:s3:::${DataLakeBucketName}/${ProjectPrefix}/processed/*"
 
   LambdaCloudWatchPolicy:
     Type: AWS::IAM::Policy
@@ -64,13 +63,12 @@ Resources:
               - logs:CreateLogGroup
               - logs:CreateLogStream
               - logs:PutLogEvents
-            Resource: "*" 
+            Resource: "*"
 
-
-  LambdaRedshiftPolicy:
+  LambdaVpcPolicy:
     Type: AWS::IAM::Policy
     Properties:
-      PolicyName: aws-data-warehouse-redshift-access
+      PolicyName: aws-data-warehouse-vpc-access
       Roles:
         - !Ref LambdaExecutionRole
       PolicyDocument:
@@ -78,53 +76,12 @@ Resources:
         Statement:
           - Effect: Allow
             Action:
-              - redshift-data:ExecuteStatement
-              - redshift-data:DescribeStatement
-              - redshift-data:GetStatementResult
-              - redshift-serverless:GetCredentials
-            Resource: "*"                               
-
-
-  RedshiftS3Role:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: aws-data-warehouse-redshift-s3-role
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service:
-                - redshift-serverless.amazonaws.com
-            Action:
-              - sts:AssumeRole  
-
-  RedshiftS3Policy:
-    Type: AWS::IAM::Policy
-    Properties:
-      PolicyName: aws-data-warehouse-redshift-s3-access
-      Roles:
-        - !Ref RedshiftS3Role
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Action:
-              - s3:GetObject
-            Resource:
-              - !Sub "arn:aws:s3:::${DataLakeBucketName}/${ProjectPrefix}/processed/*"
-
-          - Effect: Allow
-            Action:
-              - s3:ListBucket
-            Resource:
-              - !Sub "arn:aws:s3:::${DataLakeBucketName}"
-            Condition:
-              StringLike:
-                s3:prefix:
-                  - !Sub "${ProjectPrefix}/processed/*"                    
-                              
- 
+              - ec2:CreateNetworkInterface
+              - ec2:DescribeNetworkInterfaces
+              - ec2:DeleteNetworkInterface
+              - ec2:AssignPrivateIpAddresses
+              - ec2:UnassignPrivateIpAddresses
+            Resource: "*"
 
 Outputs:
   LambdaExecutionRoleArn:
@@ -132,8 +89,3 @@ Outputs:
     Value: !GetAtt LambdaExecutionRole.Arn
     Export:
       Name: aws-data-warehouse-lambda-role-arn
-  RedshiftS3RoleArn:
-    Description: ARN of the Redshift S3 access role.
-    Value: !GetAtt RedshiftS3Role.Arn
-    Export:
-      Name: aws-data-warehouse-redshift-s3-role-arn    
